@@ -38,6 +38,8 @@ fun GalagaGameScreen() {
     val audio = remember { GameAudio() }
     var game by remember { mutableStateOf(manager.snapshot()) }
     var records by remember { mutableStateOf(emptyList<GameRecord>()) }
+    var totalGames by remember { mutableIntStateOf(0) }
+    var maxLevel by remember { mutableIntStateOf(1) }
     var showHelp by remember { mutableStateOf(false) }
     val stars = remember { List(100) { Offset(Random.nextFloat(), Random.nextFloat()) to (0.2f + Random.nextFloat()*.8f) } }
 
@@ -45,11 +47,15 @@ fun GalagaGameScreen() {
         manager.setBestScore(repository.bestScore())
         game = manager.snapshot()
         records = repository.records()
+        totalGames = repository.totalGames()
+        maxLevel = repository.maxLevel()
     }
     LaunchedEffect(game.status) {
         if (game.status == GameStatus.GAME_OVER || game.status == GameStatus.VICTORY) {
             repository.save(GameRecord(System.currentTimeMillis(), game.score, game.level, game.enemiesDefeated, game.elapsedSeconds))
             records = repository.records()
+            totalGames = repository.totalGames()
+            maxLevel = repository.maxLevel()
         }
     }
     LaunchedEffect(game.score) { if (game.score > 0) audio.explosion() }
@@ -79,7 +85,8 @@ fun GalagaGameScreen() {
             Canvas(Modifier.fillMaxSize().pointerInput(game.status) {
                 detectDragGestures { change, drag ->
                     change.consume()
-                    manager.movePlayer(game.player.x + drag.x / size.width, game.player.y + drag.y / size.height)
+                    val currentPlayer = manager.snapshot().player
+                    manager.movePlayer(currentPlayer.x + drag.x / size.width, currentPlayer.y + drag.y / size.height)
                     game = manager.snapshot()
                 }
             }) {
@@ -169,9 +176,12 @@ fun GalagaGameScreen() {
                     GameStatus.RECORDS -> {
                         Text("TOP SCORES",color=Neon,fontSize=22.sp,fontWeight=FontWeight.Bold)
                         Spacer(Modifier.height(12.dp))
+                        Text("MISSIONS $totalGames  •  BEST ${game.bestScore}  •  MAX LV $maxLevel",color=Muted,fontSize=11.sp)
+                        Spacer(Modifier.height(8.dp))
                         if(records.isEmpty()) Text("No missions recorded yet.",color=Muted)
                         records.take(10).forEachIndexed { i,r ->
-                            Text("${i+1}.  ${r.score} pts   •   LV ${r.level}   •   ${r.enemiesDefeated} kills",color=Color.White,modifier=Modifier.padding(4.dp))
+                            val date = java.text.SimpleDateFormat("dd/MM/yy", java.util.Locale.getDefault()).format(java.util.Date(r.date))
+                            Text("${i+1}.  ${r.score} pts  •  LV ${r.level}  •  ${r.enemiesDefeated} kills  •  ${r.durationSeconds}s  •  $date",color=Color.White,modifier=Modifier.padding(4.dp),fontSize=11.sp)
                         }
                         Spacer(Modifier.height(16.dp))
                         ArcadeButton("BACK") { game=game.copy(status=GameStatus.MENU) }
