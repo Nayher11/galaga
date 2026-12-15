@@ -27,3 +27,7 @@ npm run dev
 - TypeScript
 - React
 - Tailwind CSS
+
+## Native Kotlin Android edition
+
+A native Android arcade implementation has been added under `app/` using Kotlin and Jetpack Compose Canvas. Open the repository in Android Studio and run the `app` configuration. See `app/src/main/java/com/nayher/galaga/GalagaGameScreen.kt` for the game loop and controls. This Kotlin branch is a core-playable recreation; the original web application remains intact on `main`.
