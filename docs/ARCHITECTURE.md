@@ -13,7 +13,7 @@ flowchart TD
 
 ## Responsibility boundaries
 
-- **UI:** draws the current snapshot, collects touch input, and exposes menu/pause/settings/records screens.
+- **UI (`ui/`):** draws the current snapshot, collects touch input, and exposes menu/pause/settings/records screens.
 - **GameManager:** owns gameplay state transitions and deterministic update rules. It handles player/enemy movement, projectile creation, collisions, damage, temporary invulnerability, levels, boss phases, rewards and scoring.
 - **Models:** represent player, enemies, projectiles, power-ups, boss, status and game records.
 - **Audio:** generates short sound cues and an original looping chiptune locally.
