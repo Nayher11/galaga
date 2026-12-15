@@ -116,7 +116,14 @@ class GameManager {
             val nx=b.x+b.direction*(if(phase==1) .16f else .25f)*dt
             boss=b.copy(x=nx.coerceIn(.18f,.82f),direction=if(nx<.18f||nx>.82f)-b.direction else b.direction,phase=phase,attackTimer=timer)
             if(boss!!.hp<=0) {
-                score+=2500; boss=null; state=state.copy(status=GameStatus.VICTORY, player=p, score=score, bestScore=maxOf(state.bestScore,score), enemiesDefeated=defeated)
+                score+=2500
+                boss=null
+                if (state.level >= 10) {
+                    state=state.copy(status=GameStatus.VICTORY, player=p, score=score, bestScore=maxOf(state.bestScore,score), enemiesDefeated=defeated)
+                } else {
+                    state=state.copy(player=p, score=score, bestScore=maxOf(state.bestScore,score), enemiesDefeated=defeated, boss=null)
+                    nextLevel()
+                }
                 return
             }
         } else if (state.level%5==0 && bossSpawnedForLevel!=state.level) {
