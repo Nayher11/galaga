@@ -52,6 +52,15 @@ fun GalagaGameScreen() {
             records = repository.records()
         }
     }
+    LaunchedEffect(game.score) { if (game.score > 0) audio.explosion() }
+    var previousLives by remember { mutableIntStateOf(game.player.lives) }
+    LaunchedEffect(game.player.lives) {
+        if (game.player.lives > previousLives) audio.pickup()
+        previousLives = game.player.lives
+    }
+    LaunchedEffect(game.player.rapidSeconds > 0f, game.player.tripleSeconds > 0f, game.player.shieldSeconds > 0f) {
+        if (game.player.rapidSeconds > 0f || game.player.tripleSeconds > 0f || game.player.shieldSeconds > 0f) audio.pickup()
+    }
     LaunchedEffect(game.status) {
         while (game.status == GameStatus.PLAYING) {
             delay(16)
