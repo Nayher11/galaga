@@ -92,7 +92,7 @@ fun GalagaGameScreen() {
                 }
             }) {
                 stars.forEach { (pos,speed) ->
-                    val y=(pos.y + game.elapsedSeconds*.018f*speed)%1f
+                    val y=(pos.y + game.elapsedTime*.12f*speed)%1f
                     drawCircle(Color(0xFF9DB9EE).copy(alpha=.35f+speed*.35f),1.2f+speed*1.5f,Offset(pos.x*size.width,y*size.height))
                 }
                 game.enemies.forEach { e ->
