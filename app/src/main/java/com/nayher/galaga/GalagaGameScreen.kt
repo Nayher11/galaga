@@ -35,7 +35,7 @@ fun GalagaGameScreen() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val manager = remember { GameManager() }
     val repository = remember { ScoreRepository(context) }
-    val audio = remember { GameAudio(context) }
+    val audio = remember { GameAudio() }
     var game by remember { mutableStateOf(manager.snapshot()) }
     var records by remember { mutableStateOf(emptyList<GameRecord>()) }
     var showHelp by remember { mutableStateOf(false) }
@@ -55,10 +55,13 @@ fun GalagaGameScreen() {
     LaunchedEffect(game.status) {
         while (game.status == GameStatus.PLAYING) {
             delay(16)
-            manager.fire()
+            if (manager.fire()) audio.shot()
             manager.update(.016f)
             game = manager.snapshot()
         }
+    }
+    LaunchedEffect(game.status, game.musicEnabled) {
+        if (game.status == GameStatus.PLAYING && game.musicEnabled) audio.startMusic() else audio.stopMusic()
     }
     DisposableEffect(Unit) { onDispose { audio.release() } }
 
@@ -126,7 +129,7 @@ fun GalagaGameScreen() {
             Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(18.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                 Text("DRAG TO MOVE",color=Muted,fontSize=10.sp)
                 Button(onClick={ manager.pause(); game=manager.snapshot() },colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF202B48))) { Text("Ⅱ  PAUSE") }
-                Button(onClick={ manager.fire(); game=manager.snapshot() },colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF123B50))) { Text("FIRE",color=Neon) }
+                Button(onClick={ if(manager.fire()) audio.shot(); game=manager.snapshot() },colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF123B50))) { Text("FIRE",color=Neon) }
             }
         } else {
             Column(Modifier.fillMaxSize().padding(26.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
@@ -163,9 +166,9 @@ fun GalagaGameScreen() {
                         Text("SETTINGS",color=Neon,fontSize=22.sp,fontWeight=FontWeight.Bold)
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             Text("Sound effects",color=Color.White)
-                            Switch(checked=game.soundEnabled,onCheckedChange={ enabled -> manager.setAudio(enabled,game.musicEnabled); audio.enabled=enabled; game=manager.snapshot() })
+                            Switch(checked=game.soundEnabled,onCheckedChange={ enabled -> manager.setAudio(enabled,game.musicEnabled); audio.effectsEnabled=enabled; game=manager.snapshot() })
                         }
-                        Text("Music: not included in this build",color=Muted,fontSize=12.sp)
+                        Row(verticalAlignment=Alignment.CenterVertically) { Text("Arcade music",color=Color.White); Switch(checked=game.musicEnabled,onCheckedChange={ enabled -> manager.setAudio(game.soundEnabled,enabled); game=manager.snapshot() }) }
                         ArcadeButton("BACK") { game=game.copy(status=GameStatus.MENU) }
                     }
                     GameStatus.GAME_OVER, GameStatus.VICTORY -> {
