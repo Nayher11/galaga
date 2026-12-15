@@ -15,11 +15,15 @@ private val Context.gameDataStore by preferencesDataStore(name = "galaga_records
 class ScoreRepository(private val context: Context) {
     private val bestKey = intPreferencesKey("best_score")
     private val recordsKey = stringPreferencesKey("records_json")
+    private val totalGamesKey = intPreferencesKey("total_games")
+    private val maxLevelKey = intPreferencesKey("max_level")
 
     suspend fun bestScore(): Int = context.gameDataStore.data.first()[bestKey] ?: 0
     suspend fun save(record: GameRecord) {
         context.gameDataStore.edit { prefs ->
             prefs[bestKey] = maxOf(prefs[bestKey] ?: 0, record.score)
+            prefs[totalGamesKey] = (prefs[totalGamesKey] ?: 0) + 1
+            prefs[maxLevelKey] = maxOf(prefs[maxLevelKey] ?: 1, record.level)
             val old = JSONArray(prefs[recordsKey] ?: "[]")
             val next = JSONArray()
             val all = (0 until old.length()).map { old.getJSONObject(it) }.toMutableList()
@@ -29,6 +33,9 @@ class ScoreRepository(private val context: Context) {
             prefs[recordsKey] = next.toString()
         }
     }
+    suspend fun totalGames(): Int = context.gameDataStore.data.first()[totalGamesKey] ?: 0
+    suspend fun maxLevel(): Int = context.gameDataStore.data.first()[maxLevelKey] ?: 1
+
     suspend fun records(): List<GameRecord> {
         val json = JSONArray(context.gameDataStore.data.first()[recordsKey] ?: "[]")
         return (0 until json.length()).map { i ->
