@@ -119,11 +119,11 @@ class GameManager {
             boss=b.copy(x=nx.coerceIn(.18f,.82f),direction=if(nx<.18f||nx>.82f)-b.direction else b.direction,phase=phase,attackTimer=timer)
             if(boss!!.hp<=0) {
                 score+=2500
+                explosions=explosions+Explosion(id(),boss!!.x,boss!!.y,.8f)
                 boss=null
                 if (state.level >= 10) {
-                    state=state.copy(status=GameStatus.VICTORY, player=p, score=score, bestScore=maxOf(state.bestScore,score), enemiesDefeated=defeated)
+                    state=state.copy(status=GameStatus.VICTORY, player=p, score=score, bestScore=maxOf(state.bestScore,score), enemiesDefeated=defeated, explosions=explosions)
                 } else {
-                    explosions=explosions+Explosion(id(),boss!!.x,boss!!.y,.8f)
                     state=state.copy(player=p, score=score, bestScore=maxOf(state.bestScore,score), enemiesDefeated=defeated, boss=null, explosions=explosions)
                     nextLevel()
                 }
