@@ -108,6 +108,11 @@ fun GalagaGameScreen() {
                 drawPath(ship,Neon)
                 drawCircle(Color.White,4f,Offset(px,py+1))
                 if(game.player.shieldSeconds>0f) drawCircle(Neon.copy(alpha=.55f),31f,Offset(px,py),style=androidx.compose.ui.graphics.drawscope.Stroke(width=3f))
+                game.explosions.forEach { boom ->
+                    val age = (.32f - boom.lifeSeconds).coerceAtLeast(0f)
+                    val radius = 8f + age * 70f
+                    drawCircle(Pink.copy(alpha=(boom.lifeSeconds/.8f).coerceIn(0f,1f)),radius,Offset(boom.x*size.width,boom.y*size.height),style=androidx.compose.ui.graphics.drawscope.Stroke(width=4f))
+                }
                 game.projectiles.forEach { shot ->
                     val color=if(shot.fromPlayer) Neon else Pink
                     drawRoundRect(color,Offset(shot.x*size.width-2.5f,shot.y*size.height-8f),Size(5f,16f),cornerRadius=androidx.compose.ui.geometry.CornerRadius(3f))
