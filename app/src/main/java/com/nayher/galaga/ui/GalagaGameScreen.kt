@@ -1,6 +1,5 @@
 package com.nayher.galaga.ui
 
-import com.nayher.galaga.R
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
