@@ -58,6 +58,7 @@ class GameManager {
         var shots = state.projectiles.map { it.copy(x=it.x+it.vx*dt, y=it.y+it.vy*dt) }
             .filter { it.y in -.08f..1.08f && it.x in -.1f..1.1f }
         var powerUps = state.powerUps.map { it.copy(y=it.y+.12f*dt) }.filter { it.y<1.05f }
+        var explosions = state.explosions.map { it.copy(lifeSeconds=it.lifeSeconds-dt) }.filter { it.lifeSeconds>0f }
         var boss = state.boss
         var score = state.score
         var defeated = state.enemiesDefeated
@@ -74,6 +75,7 @@ class GameManager {
                 if (Random.nextFloat()<.13f) powerUps = powerUps + PowerUp(id(),e.x,e.y,PowerUpKind.entries.random())
             }
         }
+        deadEnemies.forEach { deadId -> enemies.firstOrNull { it.id==deadId }?.let { explosions=explosions+Explosion(id(),it.x,it.y) } }
         enemies = enemies.filterNot { it.id in deadEnemies }
         if (boss != null) {
             val hit = shots.firstOrNull { it.fromPlayer && it.id !in consumed && overlap(it.x,it.y,boss!!.x,boss!!.y,.16f,.11f) }
@@ -121,7 +123,8 @@ class GameManager {
                 if (state.level >= 10) {
                     state=state.copy(status=GameStatus.VICTORY, player=p, score=score, bestScore=maxOf(state.bestScore,score), enemiesDefeated=defeated)
                 } else {
-                    state=state.copy(player=p, score=score, bestScore=maxOf(state.bestScore,score), enemiesDefeated=defeated, boss=null)
+                    explosions=explosions+Explosion(id(),boss!!.x,boss!!.y,.8f)
+                    state=state.copy(player=p, score=score, bestScore=maxOf(state.bestScore,score), enemiesDefeated=defeated, boss=null, explosions=explosions)
                     nextLevel()
                 }
                 return
@@ -143,10 +146,10 @@ class GameManager {
         }
         if(p.lives<=0) { state=state.copy(status=GameStatus.GAME_OVER,player=p,score=score,bestScore=maxOf(state.bestScore,score),enemiesDefeated=defeated); return }
         if(enemies.isEmpty() && boss==null) {
-            state=state.copy(player=p,projectiles=shots,powerUps=powerUps,score=score,enemiesDefeated=defeated)
+            state=state.copy(player=p,projectiles=shots,powerUps=powerUps,explosions=explosions,score=score,enemiesDefeated=defeated)
             nextLevel(); return
         }
-        state=state.copy(player=p,enemies=enemies,projectiles=shots,powerUps=powerUps,boss=boss,score=score,
+        state=state.copy(player=p,enemies=enemies,projectiles=shots,powerUps=powerUps,explosions=explosions,boss=boss,score=score,
             bestScore=maxOf(state.bestScore,score),enemiesDefeated=defeated,elapsedSeconds=state.elapsedSeconds+if(levelElapsed%1f<dt)1 else 0)
     }
     private fun nextLevel() { state=state.copy(level=state.level+1,enemies=emptyList()); levelElapsed=0f; spawnWave() }
