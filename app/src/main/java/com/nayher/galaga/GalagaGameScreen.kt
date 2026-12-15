@@ -4,8 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,124 +18,183 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nayher.galaga.audio.GameAudio
+import com.nayher.galaga.controller.GameManager
+import com.nayher.galaga.data.ScoreRepository
+import com.nayher.galaga.model.*
 import kotlinx.coroutines.delay
-import kotlin.math.abs
 import kotlin.random.Random
 
 private val Neon = Color(0xFF35E7FF)
 private val Pink = Color(0xFFFF4D9D)
 private val Space = Color(0xFF050816)
+private val Muted = Color(0xFF9BAACB)
 
 @Composable
 fun GalagaGameScreen() {
-    var score by remember { mutableIntStateOf(0) }
-    var lives by remember { mutableIntStateOf(3) }
-    var playerX by remember { mutableFloatStateOf(0.5f) }
-    var playerY by remember { mutableFloatStateOf(0.86f) }
-    var enemies by remember { mutableStateOf(List(6) { Enemy((0.12f + it * 0.15f), 0.12f + (it % 2) * 0.09f, it.toFloat()) }) }
-    var shots by remember { mutableStateOf(emptyList<Shot>()) }
-    var enemyShots by remember { mutableStateOf(emptyList<Shot>()) }
-    var elapsed by remember { mutableFloatStateOf(0f) }
-    var gameOver by remember { mutableStateOf(false) }
-    var paused by remember { mutableStateOf(false) }
-    var widthPx by remember { mutableFloatStateOf(1f) }
-    var heightPx by remember { mutableFloatStateOf(1f) }
-    val stars = remember { List(90) { Star(Random.nextFloat(), Random.nextFloat(), 0.08f + Random.nextFloat() * 0.35f, 1f + Random.nextFloat() * 2f) } }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val manager = remember { GameManager() }
+    val repository = remember { ScoreRepository(context) }
+    val audio = remember { GameAudio(context) }
+    var game by remember { mutableStateOf(manager.snapshot()) }
+    var records by remember { mutableStateOf(emptyList<GameRecord>()) }
+    var showHelp by remember { mutableStateOf(false) }
+    val stars = remember { List(100) { Offset(Random.nextFloat(), Random.nextFloat()) to (0.2f + Random.nextFloat()*.8f) } }
 
-    fun reset() {
-        score = 0; lives = 3; playerX = 0.5f; playerY = 0.86f; elapsed = 0f
-        enemies = List(6) { Enemy(0.12f + it * 0.15f, 0.12f + (it % 2) * 0.09f, it.toFloat()) }
-        shots = emptyList(); enemyShots = emptyList(); gameOver = false; paused = false
+    LaunchedEffect(Unit) {
+        manager.setBestScore(repository.bestScore())
+        game = manager.snapshot()
+        records = repository.records()
     }
-
-    LaunchedEffect(gameOver, paused) {
-        while (!gameOver && !paused) {
+    LaunchedEffect(game.status) {
+        if (game.status == GameStatus.GAME_OVER || game.status == GameStatus.VICTORY) {
+            repository.save(GameRecord(System.currentTimeMillis(), game.score, game.level, game.enemiesDefeated, game.elapsedSeconds))
+            records = repository.records()
+        }
+    }
+    LaunchedEffect(game.status) {
+        while (game.status == GameStatus.PLAYING) {
             delay(16)
-            val dt = 0.016f
-            elapsed += dt
-            shots = shots.map { it.copy(y = it.y - 0.72f * dt) }.filter { it.y > -0.05f }
-            enemyShots = enemyShots.map { it.copy(y = it.y + 0.32f * dt) }.filter { it.y < 1.05f }
-            enemies = enemies.map { e ->
-                val wave = (kotlin.math.sin(elapsed * 1.6f + e.phase) * 0.025f)
-                e.copy(x = (e.x + wave).coerceIn(0.04f, 0.96f), y = e.y + 0.012f * kotlin.math.sin(elapsed + e.phase))
-            }
-            if ((elapsed * 2).toInt() != ((elapsed - dt) * 2).toInt() && enemies.isNotEmpty()) {
-                val e = enemies.random()
-                enemyShots = enemyShots + Shot(e.x, e.y + 0.035f)
-            }
-            val hitEnemyIndices = mutableSetOf<Int>()
-            val hitShotIndices = mutableSetOf<Int>()
-            shots.forEachIndexed { si, s ->
-                enemies.forEachIndexed { ei, e ->
-                    if (abs(s.x - e.x) < 0.045f && abs(s.y - e.y) < 0.045f) {
-                        hitEnemyIndices += ei; hitShotIndices += si
-                    }
-                }
-            }
-            if (hitEnemyIndices.isNotEmpty()) score += hitEnemyIndices.size * 100
-            enemies = enemies.filterIndexed { i, _ -> i !in hitEnemyIndices }
-            shots = shots.filterIndexed { i, _ -> i !in hitShotIndices }
-            if (enemies.isEmpty()) enemies = List(6 + score / 600) { Enemy(Random.nextFloat().coerceIn(0.06f, 0.94f), 0.08f + Random.nextFloat() * 0.18f, Random.nextFloat()) }
-            val playerHit = enemyShots.any { abs(it.x - playerX) < 0.045f && abs(it.y - playerY) < 0.04f }
-            if (playerHit) {
-                lives -= 1
-                enemyShots = emptyList()
-                if (lives <= 0) gameOver = true
-            }
+            manager.fire()
+            manager.update(.016f)
+            game = manager.snapshot()
         }
     }
-    LaunchedEffect(gameOver, paused) {
-        while (!gameOver && !paused) {
-            delay(230)
-            shots = shots + Shot(playerX, playerY - 0.045f)
-        }
-    }
+    DisposableEffect(Unit) { onDispose { audio.release() } }
 
     Box(Modifier.fillMaxSize().background(Space)) {
-        Canvas(Modifier.fillMaxSize().pointerInput(gameOver, paused) {
-            detectDragGestures { change, drag ->
-                change.consume()
-                if (!gameOver && !paused) {
-                    playerX = (playerX + drag.x / size.width).coerceIn(0.06f, 0.94f)
-                    playerY = (playerY + drag.y / size.height).coerceIn(0.55f, 0.93f)
+        if (game.status == GameStatus.PLAYING || game.status == GameStatus.PAUSED) {
+            Canvas(Modifier.fillMaxSize().pointerInput(game.status) {
+                detectDragGestures { change, drag ->
+                    change.consume()
+                    manager.movePlayer(game.player.x + drag.x / size.width, game.player.y + drag.y / size.height)
+                    game = manager.snapshot()
+                }
+            }) {
+                stars.forEach { (pos,speed) ->
+                    val y=(pos.y + game.elapsedSeconds*.018f*speed)%1f
+                    drawCircle(Color(0xFF9DB9EE).copy(alpha=.35f+speed*.35f),1.2f+speed*1.5f,Offset(pos.x*size.width,y*size.height))
+                }
+                game.enemies.forEach { e ->
+                    val x=e.x*size.width; val y=e.y*size.height
+                    val color=when(e.kind) { EnemyKind.BASIC->Pink; EnemyKind.FAST->Color(0xFFFFA94D); EnemyKind.ARMORED->Color(0xFFB58CFF); EnemyKind.HUNTER->Color(0xFFFF5577) }
+                    drawCircle(color, if(e.kind==EnemyKind.ARMORED) 17f else 13f,Offset(x,y))
+                    drawCircle(Color.White.copy(alpha=.8f),4f,Offset(x,y+2))
+                    drawLine(color,Offset(x-18,y-4),Offset(x-8,y+8),3f,cap=StrokeCap.Round)
+                    drawLine(color,Offset(x+18,y-4),Offset(x+8,y+8),3f,cap=StrokeCap.Round)
+                    if(e.hp>1) drawRect(Color(0xFF343B55),Offset(x-12,y-22),Size(24f,3f))
+                    if(e.hp>1) drawRect(Neon,Offset(x-12,y-22),Size(24f*e.hp/e.kind.hp,3f))
+                }
+                game.boss?.let { b ->
+                    val x=b.x*size.width; val y=b.y*size.height
+                    drawRoundRect(Color(0xFF7A2D91),Offset(x-58,y-30),Size(116f,60f),cornerRadius=androidx.compose.ui.geometry.CornerRadius(18f))
+                    drawRoundRect(Pink,Offset(x-38,y-12),Size(76f,24f),cornerRadius=androidx.compose.ui.geometry.CornerRadius(8f))
+                    drawCircle(Color.White,7f,Offset(x,y))
+                }
+                val px=game.player.x*size.width; val py=game.player.y*size.height
+                val ship=Path().apply { moveTo(px,py-28); lineTo(px-22,py+20); lineTo(px,py+10); lineTo(px+22,py+20); close() }
+                drawPath(ship,Neon)
+                drawCircle(Color.White,4f,Offset(px,py+1))
+                if(game.player.shieldSeconds>0f) drawCircle(Neon.copy(alpha=.55f),31f,Offset(px,py),style=androidx.compose.ui.graphics.drawscope.Stroke(width=3f))
+                game.projectiles.forEach { shot ->
+                    val color=if(shot.fromPlayer) Neon else Pink
+                    drawRoundRect(color,Offset(shot.x*size.width-2.5f,shot.y*size.height-8f),Size(5f,16f),cornerRadius=androidx.compose.ui.geometry.CornerRadius(3f))
+                }
+                game.powerUps.forEach { item ->
+                    val color=when(item.kind) { PowerUpKind.RAPID_FIRE->Neon; PowerUpKind.SHIELD->Color(0xFF77E7A5); PowerUpKind.TRIPLE_SHOT->Color(0xFFFFD166); PowerUpKind.EXTRA_LIFE->Pink }
+                    drawCircle(color,11f,Offset(item.x*size.width,item.y*size.height))
                 }
             }
-        }) {
-            widthPx = size.width; heightPx = size.height
-            stars.forEach { st ->
-                val sy = (st.y + elapsed * st.speed) % 1f
-                drawCircle(Color(0xFF8CA6D9).copy(alpha = 0.5f), st.radius, Offset(st.x * size.width, sy * size.height))
+            Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal=18.dp, vertical=14.dp)) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                    Text("SCORE  %06d".format(game.score),color=Neon,fontWeight=FontWeight.Bold)
+                    Text("LEVEL  ${game.level}",color=Color.White,fontWeight=FontWeight.Bold)
+                    Text("♥  ${game.player.lives}",color=Pink,fontWeight=FontWeight.Bold)
+                }
+                game.boss?.let { b ->
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(progress={ b.hp.toFloat()/b.maxHp },modifier=Modifier.fillMaxWidth(),color=Pink,trackColor=Color.DarkGray)
+                    Text("BOSS  ${b.hp} / ${b.maxHp}",color=Pink,fontSize=10.sp)
+                }
+                val power = listOfNotNull(
+                    if(game.player.rapidSeconds>0) "RAPID FIRE ${game.player.rapidSeconds.toInt()}s" else null,
+                    if(game.player.tripleSeconds>0) "TRIPLE SHOT ${game.player.tripleSeconds.toInt()}s" else null,
+                    if(game.player.shieldSeconds>0) "SHIELD ${game.player.shieldSeconds.toInt()}s" else null
+                )
+                if(power.isNotEmpty()) Text(power.joinToString("  •  "),color=Neon,fontSize=10.sp)
             }
-            // Retro neon player ship
-            val px = playerX * size.width; val py = playerY * size.height
-            val ship = Path().apply { moveTo(px, py - 27); lineTo(px - 20, py + 20); lineTo(px, py + 11); lineTo(px + 20, py + 20); close() }
-            drawPath(ship, Neon)
-            drawCircle(Color.White, 4f, Offset(px, py + 1))
-            enemies.forEach { e ->
-                val ex = e.x * size.width; val ey = e.y * size.height
-                drawCircle(Pink, 13f, Offset(ex, ey))
-                drawCircle(Color(0xFFFFB3D6), 5f, Offset(ex, ey + 2))
-                drawLine(Pink, Offset(ex - 18, ey - 3), Offset(ex - 8, ey + 8), 3f, cap = StrokeCap.Round)
-                drawLine(Pink, Offset(ex + 18, ey - 3), Offset(ex + 8, ey + 8), 3f, cap = StrokeCap.Round)
+            Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(18.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                Text("DRAG TO MOVE",color=Muted,fontSize=10.sp)
+                Button(onClick={ manager.pause(); game=manager.snapshot() },colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF202B48))) { Text("Ⅱ  PAUSE") }
+                Button(onClick={ manager.fire(); game=manager.snapshot() },colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF123B50))) { Text("FIRE",color=Neon) }
             }
-            shots.forEach { drawRoundRect(Neon, Offset(it.x * size.width - 2, it.y * size.height - 9), Size(4f, 18f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f)) }
-            enemyShots.forEach { drawCircle(Pink, 5f, Offset(it.x * size.width, it.y * size.height)) }
-        }
-        Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("SCORE  %06d".format(score), color = Neon, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text("♥  $lives", color = Pink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        }
-        Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("DRAG TO PILOT  •  AUTO FIRE", color = Color(0xFF8CA6D9), fontSize = 11.sp)
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = { paused = !paused }, enabled = !gameOver) { Text(if (paused) "RESUME" else "PAUSE") }
-        }
-        if (paused || gameOver) {
-            Column(Modifier.align(Alignment.Center).background(Color(0xE610162B)).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (gameOver) "GAME OVER" else "PAUSED", color = Neon, fontSize = 30.sp, fontWeight = FontWeight.Black)
-                Text("FINAL SCORE  $score", color = Color.White, modifier = Modifier.padding(12.dp))
-                Button(onClick = { reset() }) { Text(if (gameOver) "PLAY AGAIN" else "CONTINUE") }
+        } else {
+            Column(Modifier.fillMaxSize().padding(26.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                Text("GALAGA",color=Neon,fontSize=42.sp,fontWeight=FontWeight.Black,letterSpacing=5.sp)
+                Text("STARFIGHTER",color=Pink,fontSize=17.sp,fontWeight=FontWeight.Bold,letterSpacing=4.sp)
+                Spacer(Modifier.height(28.dp))
+                when(game.status) {
+                    GameStatus.MENU -> {
+                        Text("DEFEND THE GALAXY",color=Muted,fontSize=13.sp)
+                        Spacer(Modifier.height(22.dp))
+                        ArcadeButton("START MISSION") { manager.start(); game=manager.snapshot() }
+                        ArcadeButton("INSTRUCTIONS") { game=game.copy(status=GameStatus.INSTRUCTIONS) }
+                        ArcadeButton("HIGH SCORES") { game=game.copy(status=GameStatus.RECORDS) }
+                        ArcadeButton("SETTINGS") { game=game.copy(status=GameStatus.SETTINGS) }
+                    }
+                    GameStatus.INSTRUCTIONS -> {
+                        Text("HOW TO PLAY",color=Neon,fontSize=20.sp,fontWeight=FontWeight.Bold)
+                        Spacer(Modifier.height(12.dp))
+                        Text("Drag your ship to move. Tap FIRE or let auto-fire work. Destroy enemy formations, collect power-ups and survive boss battles every five levels.",color=Color.White,lineHeight=23.sp)
+                        Spacer(Modifier.height(18.dp))
+                        ArcadeButton("BACK") { game=game.copy(status=GameStatus.MENU) }
+                    }
+                    GameStatus.RECORDS -> {
+                        Text("TOP SCORES",color=Neon,fontSize=22.sp,fontWeight=FontWeight.Bold)
+                        Spacer(Modifier.height(12.dp))
+                        if(records.isEmpty()) Text("No missions recorded yet.",color=Muted)
+                        records.take(10).forEachIndexed { i,r ->
+                            Text("${i+1}.  ${r.score} pts   •   LV ${r.level}   •   ${r.enemiesDefeated} kills",color=Color.White,modifier=Modifier.padding(4.dp))
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        ArcadeButton("BACK") { game=game.copy(status=GameStatus.MENU) }
+                    }
+                    GameStatus.SETTINGS -> {
+                        Text("SETTINGS",color=Neon,fontSize=22.sp,fontWeight=FontWeight.Bold)
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            Text("Sound effects",color=Color.White)
+                            Switch(checked=game.soundEnabled,onCheckedChange={ enabled -> manager.setAudio(enabled,game.musicEnabled); audio.enabled=enabled; game=manager.snapshot() })
+                        }
+                        Text("Music: not included in this build",color=Muted,fontSize=12.sp)
+                        ArcadeButton("BACK") { game=game.copy(status=GameStatus.MENU) }
+                    }
+                    GameStatus.GAME_OVER, GameStatus.VICTORY -> {
+                        Text(if(game.status==GameStatus.VICTORY) "BOSS DEFEATED!" else "GAME OVER",color=if(game.status==GameStatus.VICTORY) Neon else Pink,fontSize=28.sp,fontWeight=FontWeight.Black)
+                        Text("FINAL SCORE  ${game.score}",color=Color.White,fontSize=18.sp,modifier=Modifier.padding(12.dp))
+                        Text("BEST  ${maxOf(game.bestScore,game.score)}",color=Muted)
+                        ArcadeButton("PLAY AGAIN") { manager.start(); game=manager.snapshot() }
+                        ArcadeButton("MAIN MENU") { game=game.copy(status=GameStatus.MENU) }
+                    }
+                    else -> Unit
+                }
             }
         }
+        if(game.status==GameStatus.PAUSED) {
+            Column(Modifier.align(Alignment.Center).background(Color(0xEE10182D),RoundedCornerShape(18.dp)).padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                Text("PAUSED",color=Neon,fontSize=30.sp,fontWeight=FontWeight.Black)
+                Text("Score: ${game.score}",color=Color.White,modifier=Modifier.padding(12.dp))
+                ArcadeButton("RESUME") { manager.resume(); game=manager.snapshot() }
+                ArcadeButton("RESTART") { manager.start(); game=manager.snapshot() }
+                ArcadeButton("MAIN MENU") { game=game.copy(status=GameStatus.MENU) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArcadeButton(label: String, onClick: () -> Unit) {
+    Button(onClick=onClick,modifier=Modifier.fillMaxWidth().padding(vertical=5.dp).widthIn(max=280.dp),
+        colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF132C43)),shape=RoundedCornerShape(10.dp)) {
+        Text(label,color=Neon,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
     }
 }
