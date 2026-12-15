@@ -30,12 +30,13 @@ class GameManager {
     fun movePlayer(x: Float, y: Float) {
         if (state.status == GameStatus.PLAYING) state = state.copy(player = state.player.copy(x = x.coerceIn(.06f,.94f), y = y.coerceIn(.58f,.92f)))
     }
-    fun fire() {
-        if (state.status != GameStatus.PLAYING || fireTimer > 0f) return
+    fun fire(): Boolean {
+        if (state.status != GameStatus.PLAYING || fireTimer > 0f) return false
         val p = state.player
         val shots = if (p.tripleSeconds > 0f) listOf(-.045f, 0f, .045f) else listOf(0f)
         state = state.copy(projectiles = state.projectiles + shots.map { Projectile(id(), p.x + it, p.y - .045f, true, vy = -.92f) })
         fireTimer = if (p.rapidSeconds > 0f) .12f else .28f
+        return true
     }
     fun update(dtRaw: Float) {
         if (state.status != GameStatus.PLAYING) return
