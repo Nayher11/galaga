@@ -34,7 +34,7 @@ The application ID is `com.nayher.galaga`. Minimum supported Android version is 
 - `controller/GameManager.kt`: game loop rules, spawning, movement, collisions, scoring, power-ups and boss logic. The UI does not own game rules.
 - `audio/GameAudio.kt`: generated sound effects and soundtrack; no third-party audio assets.
 - `data/ScoreRepository.kt`: local DataStore persistence and leaderboard.
-- `GalagaGameScreen.kt`: Compose screens, HUD, touch input and Canvas rendering.
+- `ui/GalagaGameScreen.kt`: Compose screens, HUD, touch input and Canvas rendering.
 - `MainActivity.kt`: Android entry point and theme.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the component diagram and acceptance checklist.
