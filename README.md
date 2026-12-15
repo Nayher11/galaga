@@ -55,4 +55,4 @@ The supplied project PDF defines the 12-story backlog and detailed acceptance cr
 
 ## Validation status
 
-The code has been committed to this branch, but it has **not yet been built on an Android SDK or exercised on an emulator/device in this environment**. The GitHub Actions workflow in `.github/workflows/android.yml` is configured to run an Android debug build when GitHub executes it. Do not treat the app as validated until that build succeeds and the gameplay checklist has been tested on a device.
+An initial GitHub Actions build reached Kotlin compilation and failed because Java and Kotlin had different JVM targets (Java 8 vs Kotlin 17). Both targets have since been aligned to Java 17 in `app/build.gradle.kts`, but a successful post-fix build has **not yet been observed**. The app has also not been exercised on an emulator/device. Do not treat it as validated until a fresh `:app:assembleDebug` succeeds and the gameplay checklist has been tested on a device.
