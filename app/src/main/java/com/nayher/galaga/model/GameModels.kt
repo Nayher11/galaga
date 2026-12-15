@@ -26,6 +26,7 @@ data class GameSnapshot(
     val level: Int = 1,
     val enemiesDefeated: Int = 0,
     val elapsedSeconds: Int = 0,
+    val elapsedTime: Float = 0f,
     val soundEnabled: Boolean = true,
     val musicEnabled: Boolean = true
 )
