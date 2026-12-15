@@ -39,7 +39,11 @@ class GameAudio {
         musicTrack=track; track.setVolume(.22f); track.play()
     }
     fun stopMusic() {
-        musicTrack?.let { try { it.pause(); it.flush(); it.stop(); it.release() } catch (_: IllegalStateException) { } }
+        musicTrack?.let { track ->
+            try { track.pause() } catch (_: IllegalStateException) { }
+            try { track.stop() } catch (_: IllegalStateException) { }
+            track.release()
+        }
         musicTrack=null
     }
     fun release() { stopMusic(); tone.release() }
